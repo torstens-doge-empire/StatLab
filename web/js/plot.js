@@ -524,10 +524,19 @@ export function renderSVGPlot(dataset, cfg, opts = {}) {
         const hi = Math.max(lo * 2, rawMax * 1.18);
         return [lo, hi];
       }
-      const span = Math.max(1e-6, rawMax - rawMin);
+      const rawSpan = rawMax - rawMin;
+      const span = rawSpan > 1e-9 ? rawSpan : Math.max(1.0, Math.abs(rawMin) * 0.2);
+      const padLeft = 0.08 * span;
       let xRight = rawMax + 0.14 * span;
-      const xLeft = rawMin >= 0 && rawMin <= 2.0 * span ? 0 : rawMin - 0.10 * span;
-      if (rawMax <= 0 && Math.abs(rawMax) <= 2.0 * span) xRight = Math.max(0, xRight);
+      let xLeft;
+      if (rawMin >= 0.06 * span && rawMin <= 2.0 * span) {
+        xLeft = 0;
+      } else if (rawMin >= 0 && rawMin < 0.06 * span) {
+        xLeft = -padLeft;
+      } else {
+        xLeft = rawMin - padLeft;
+      }
+      if (rawMax <= 0 && Math.abs(rawMax) <= 2.0 * span) xRight = Math.max(0.08 * span, xRight);
       return [xLeft, xRight];
     };
 
@@ -541,14 +550,15 @@ export function renderSVGPlot(dataset, cfg, opts = {}) {
       }
       const rawXMin = Math.min(...allX), rawXMax = Math.max(...allX);
       let yMin = Math.min(...allY), yMax = Math.max(...allY);
-      const xSpan = Math.max(1e-6, rawXMax - rawXMin), ySpan = Math.max(1e-6, yMax - yMin);
+      const xSpan = rawXMax - rawXMin > 1e-9 ? rawXMax - rawXMin : Math.max(1.0, Math.abs(rawXMin) * 0.2);
+      const ySpan = yMax - yMin > 1e-9 ? yMax - yMin : Math.max(1.0, Math.abs(yMin) * 0.2);
       const wantMultiLin = ctype === "scatter" && (cfg.showFitLine !== false) && cfg.fitType === "linear";
       let xMin, xMax;
       if (wantMultiLin) {
         [xMin, xMax] = linearTrendlineXBounds(rawXMin, rawXMax, cfg.logX);
       } else {
-        xMin = rawXMin - xSpan * 0.06;
-        xMax = rawXMax + xSpan * 0.06;
+        xMin = rawXMin - xSpan * 0.08;
+        xMax = rawXMax + xSpan * 0.08;
       }
       yMin -= ySpan * 0.08; yMax += ySpan * 0.1;
 
@@ -719,8 +729,8 @@ export function renderSVGPlot(dataset, cfg, opts = {}) {
             yMax = Math.max(yMax, ...flatT);
           }
         }
-        const xSpan = Math.max(1e-6, rawXMax - rawXMin);
-        const ySpanData = Math.max(1e-6, yMax - yMin);
+        const xSpan = rawXMax - rawXMin > 1e-9 ? rawXMax - rawXMin : Math.max(1.0, Math.abs(rawXMin) * 0.2);
+        const ySpanData = yMax - yMin > 1e-9 ? yMax - yMin : Math.max(1.0, Math.abs(yMin) * 0.2);
         const hasLinearExt = ctype === "scatter" && (
           ((cfg.showFitLine !== false) && cfg.fitType === "linear" && xs.length >= 3) ||
           (cfg.showIbGradients && xs.length >= 2)
@@ -749,10 +759,10 @@ export function renderSVGPlot(dataset, cfg, opts = {}) {
             }
           }
         } else {
-          xMin = rawXMin - xSpan * 0.06;
-          xMax = rawXMax + xSpan * 0.06;
+          xMin = rawXMin - xSpan * 0.08;
+          xMax = rawXMax + xSpan * 0.08;
         }
-        const ySpan = Math.max(1e-6, yMax - yMin);
+        const ySpan = yMax - yMin > 1e-9 ? yMax - yMin : Math.max(1.0, Math.abs(yMin) * 0.2);
         yMin -= ySpan * 0.08; yMax += ySpan * 0.1;
 
         const xTicks = niceTicks(xMin, xMax, compact ? 5 : 7);
@@ -961,17 +971,20 @@ export function renderSVGPlot(dataset, cfg, opts = {}) {
           yMin = Math.min(yMin, m - e);
         });
       }
-      const span = Math.max(1e-6, yMax - yMin);
+      const span = yMax - yMin > 1e-9 ? yMax - yMin : Math.max(1.0, Math.abs(yMin) * 0.2);
       // Extra top room for significance brackets or CLD letters
       const sigPairs = (statResult?.sigPairs || []).filter((sp) => sp.significant && gNames.includes(sp.groupA) && gNames.includes(sp.groupB));
       const extraTop = cfg.sigOverlay === "cld" && Object.keys(statResult?.cldLetters || {}).length
         ? span * 0.22
         : (cfg.sigOverlay !== "none" && sigPairs.length ? span * (0.14 + Math.min(5, sigPairs.length) * 0.12) : span * 0.1);
-      yMin -= ctype === "bar" && yMin >= 0 ? 0 : span * 0.08;
+      const minRawVal = Math.min(...allVals);
+      const barNeedsZeroPad = ctype === "bar" && (yMin < 0 || (cfg.showJitter && minRawVal <= 0.03 * span));
+      yMin -= ctype === "bar" ? (barNeedsZeroPad ? span * 0.07 : 0) : span * 0.08;
       yMax += extraTop;
 
       const yTicks = niceTicks(yMin, yMax, compact ? 5 : 6);
-      const sy = buildLinearScale(Math.min(yMin, yTicks[0]), Math.max(yMax, yTicks[yTicks.length - 1]), plotB, plotT, cfg.logY);
+      const yDomMin = ctype === "bar" && !barNeedsZeroPad ? 0 : Math.min(yMin, yTicks[0]);
+      const sy = buildLinearScale(yDomMin, Math.max(yMax, yTicks[yTicks.length - 1]), plotB, plotT, cfg.logY);
       const stepX = plotW / gNames.length;
       const cxOf = (i) => plotL + stepX * (i + 0.5);
 
@@ -987,6 +1000,10 @@ export function renderSVGPlot(dataset, cfg, opts = {}) {
 
       // Draw frame with category labels
       drawAxesFrame(plotL, plotT, plotR, plotB, [], yTicks, (v) => v, sy, resolveAxisTitle(cfg, "x", xMeta), resolveAxisTitle(cfg, "y", yMeta), false);
+      if (barNeedsZeroPad) {
+        const y0 = sy(0);
+        contentEls.push(`<line x1="${plotL}" y1="${y0.toFixed(1)}" x2="${plotR}" y2="${y0.toFixed(1)}" stroke="${th.spine}" stroke-opacity="0.55" stroke-width="1.0"/>`);
+      }
       gNames.forEach((gn, i) => {
         const cx = cxOf(i);
         contentEls.push(`<line x1="${cx.toFixed(1)}" y1="${plotB}" x2="${cx.toFixed(1)}" y2="${plotB + 5}" stroke="${th.spine}" stroke-width="1.1"/>`);
@@ -1146,10 +1163,12 @@ export function renderSVGPlot(dataset, cfg, opts = {}) {
       const n = sorted.length;
       const theo = sorted.map((_, i) => normPpf((i + 1 - 0.375) / (n + 0.25)));
       const lin = linRegressCore(theo, sorted);
-      const xTicks = niceTicks(Math.min(...theo) - 0.2, Math.max(...theo) + 0.2, 6);
-      const yTicks = niceTicks(sorted[0], sorted[n - 1], 6);
-      const sx = buildLinearScale(xTicks[0], xTicks[xTicks.length - 1], plotL, plotR);
-      const sy = buildLinearScale(yTicks[0], yTicks[yTicks.length - 1], plotB, plotT);
+      const theoSpan = Math.max(1e-6, theo[n - 1] - theo[0]);
+      const ySpanQ = sorted[n - 1] - sorted[0] > 1e-9 ? sorted[n - 1] - sorted[0] : Math.max(1.0, Math.abs(sorted[0]) * 0.2);
+      const xTicks = niceTicks(theo[0] - theoSpan * 0.08, theo[n - 1] + theoSpan * 0.08, 6);
+      const yTicks = niceTicks(sorted[0] - ySpanQ * 0.08, sorted[n - 1] + ySpanQ * 0.08, 6);
+      const sx = buildLinearScale(Math.min(theo[0] - theoSpan * 0.08, xTicks[0]), Math.max(theo[n - 1] + theoSpan * 0.08, xTicks[xTicks.length - 1]), plotL, plotR);
+      const sy = buildLinearScale(Math.min(sorted[0] - ySpanQ * 0.08, yTicks[0]), Math.max(sorted[n - 1] + ySpanQ * 0.08, yTicks[yTicks.length - 1]), plotB, plotT);
       drawAxesFrame(plotL, plotT, plotR, plotB, xTicks, yTicks, sx, sy, cfg.xLabel.trim() || "Theoretical Quantiles", resolveAxisTitle(cfg, "y", dataset.getMeta(target)));
       if (cfg.showFitLine !== false) {
         contentEls.push(`<line x1="${sx(theo[0]).toFixed(1)}" y1="${sy(lin.slope * theo[0] + lin.intercept).toFixed(1)}" x2="${sx(theo[n - 1]).toFixed(1)}" y2="${sy(lin.slope * theo[n - 1] + lin.intercept).toFixed(1)}" stroke="${pal[3]}" stroke-dasharray="6,4" stroke-width="1.8"/>`);

@@ -342,6 +342,9 @@ def _plot_multi_series_xy(
         for slp, icp, col_c in lin_fits:
             ax.plot(xg, slp * xg + icp, "--", color=col_c, linewidth=1.4, alpha=0.75)
         ax.set_xlim(xl, xr)
+        ax.margins(y=0.08)
+    else:
+        ax.margins(x=0.08, y=0.08)
     ax.set_xlabel(cfg.formatted_x_label(x_meta_disp), fontsize=eff_font)
     ax.set_ylabel(y_label_text, fontsize=eff_font)
     if cfg.show_legend:
@@ -349,19 +352,24 @@ def _plot_multi_series_xy(
 
 
 def _linear_trendline_x_bounds(x_min: float, x_max: float, log_x: bool = False) -> tuple[float, float]:
-    """Return (x_left, x_right) so linear trendlines reach the y-axis (x=0 when nearby) and continue beyond the data."""
+    """Return (x_left, x_right) so linear trendlines reach the y-axis and continue beyond data without overlapping axes."""
     if log_x:
         lo = max(1e-9, x_min * 0.82) if x_min > 0 else 1e-3
         hi = max(lo * 2.0, x_max * 1.18)
         return lo, hi
-    span = max(1e-6, x_max - x_min)
+    raw_span = x_max - x_min
+    span = raw_span if raw_span > 1e-9 else max(1.0, abs(x_min) * 0.2)
+    pad_left = 0.08 * span
     x_right = x_max + 0.14 * span
-    if x_min >= 0.0 and x_min <= 2.0 * span:
+    # Snap left axis to x=0 only when data sits comfortably clear of x=0; otherwise pad left so x=0 points never overlap the y-axis
+    if x_min >= 0.06 * span and x_min <= 2.0 * span:
         x_left = 0.0
+    elif 0.0 <= x_min < 0.06 * span:
+        x_left = -pad_left
     else:
-        x_left = x_min - 0.10 * span
+        x_left = x_min - pad_left
     if x_max <= 0.0 and abs(x_max) <= 2.0 * span:
-        x_right = max(0.0, x_right)
+        x_right = max(0.08 * span, x_right)
     return x_left, x_right
 
 
@@ -928,6 +936,7 @@ def render_plot(
                             resid = ys - y_hat
                             ax_res.axhline(0, color=th["spine"], linestyle="--", linewidth=0.9)
                             ax_res.scatter(xs, resid, color=c_data, s=max(16.0, m_size * 5.5), alpha=d_alpha)
+                            ax_res.margins(y=0.14)
                             ax_res.set_ylabel("Residuals", fontsize=max(8, cfg.font_size - 1))
                             ax_res.set_xlabel(cfg.formatted_x_label(x_meta), fontsize=cfg.font_size)
                     except Exception:
@@ -956,8 +965,11 @@ def render_plot(
                 if has_linear_ext:
                     ax.set_xlim(lin_x_left, lin_x_right)
                     if not cfg.log_y:
-                        vis_span = max(1e-6, y_vis_hi - y_vis_lo)
+                        raw_vis_span = y_vis_hi - y_vis_lo
+                        vis_span = raw_vis_span if raw_vis_span > 1e-9 else max(1.0, abs(y_vis_lo) * 0.2)
                         ax.set_ylim(y_vis_lo - 0.08 * vis_span, y_vis_hi + 0.10 * vis_span)
+                else:
+                    ax.margins(x=0.08, y=0.08)
 
                 if cfg.show_equation_box and annot_lines:
                     # Place stats box in the cleanest empty corner (never colliding with top-strip legend)
@@ -1049,6 +1061,24 @@ def render_plot(
 
             ax.set_xticks(positions)
             ax.set_xticklabels(g_names, rotation=15 if len(g_names) > 4 else 0, ha="right" if len(g_names) > 4 else "center")
+            ax.set_xlim(-0.6, len(g_names) - 0.4)
+            if not cfg.log_y:
+                if ctype == "bar":
+                    all_pts = np.concatenate([a for a in g_arrs if len(a) > 0]) if any(len(a) > 0 for a in g_arrs) else np.array([0.0])
+                    err_mode = cfg.y_err_source if cfg.y_err_source in ("none", "sd", "sem", "ci95", "half_range") else "sd"
+                    show_bar_err = cfg.show_error_bars and cfg.show_y_error_bars and err_mode != "none"
+                    bar_lows = [float(np.mean(a)) - (_group_error_bar(a, err_mode) if show_bar_err else 0.0) for a in g_arrs if len(a) > 0]
+                    bar_highs = [float(np.mean(a)) + (_group_error_bar(a, err_mode) if show_bar_err else 0.0) for a in g_arrs if len(a) > 0]
+                    min_vis = min(float(np.min(all_pts)), min(bar_lows) if bar_lows else 0.0)
+                    max_vis = max(float(np.max(all_pts)), max(bar_highs) if bar_highs else 0.0, 0.0)
+                    span_b = max(1e-6, max_vis - min(0.0, min_vis))
+                    if min_vis < 0.0 or (cfg.show_jitter and float(np.min(all_pts)) <= 0.03 * span_b):
+                        ax.axhline(0.0, color=th["spine"], linewidth=0.9, alpha=0.55, zorder=1)
+                        ax.set_ylim(bottom=min(0.0, min_vis) - 0.07 * span_b, top=max_vis + 0.10 * span_b)
+                    else:
+                        ax.set_ylim(top=max_vis + 0.10 * span_b)
+                else:
+                    ax.margins(y=0.08)
 
             if group_col and group_col in dataset.col_names() and default_y:
                 y_meta = dataset.get_meta(default_y)
@@ -1108,6 +1138,7 @@ def render_plot(
                     ax.plot(xg, slope * xg + intercept, color=c_fit if (cfg.fit_color or "").strip() else colors[3], lw=lw, linestyle=f_ls if (cfg.fit_linestyle != "-") else "--", alpha=l_alpha, label=f"Normal Line (R²={r*r:.3f})")
                 ax.set_xlabel(cfg.x_label.strip() or "Theoretical Quantiles", fontsize=cfg.font_size)
                 ax.set_ylabel(cfg.formatted_y_label(dataset.get_meta(target)), fontsize=cfg.font_size)
+                ax.margins(x=0.08, y=0.08)
                 if cfg.show_legend:
                     ax.legend(frameon=True, facecolor=th["box_bg"], edgecolor=th["grid"], fontsize=max(8, cfg.font_size - 1.5), labelcolor=th["fg"])
 

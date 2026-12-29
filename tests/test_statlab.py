@@ -739,6 +739,45 @@ class TestGraphElementToggles(unittest.TestCase):
         self.assertAlmostEqual(float(xdata[0]), x_lo, places=5)
         self.assertAlmostEqual(float(xdata[-1]), x_hi, places=5)
 
+    def test_zero_treatment_group_does_not_overlap_axes(self) -> None:
+        # Replicate trials with a control/treatment group at x = 0 and y = 0
+        raw = (
+            "Dose (mg),Trial 1,Trial 2,Trial 3\n"
+            "0,0.0,0.2,0.1\n"
+            "10,2.1,2.4,2.0\n"
+            "20,4.0,4.3,4.2\n"
+            "30,6.2,5.9,6.1\n"
+        )
+        ds = parse_raw_text(raw, name="DoseResponse")
+        ds.get_meta("Dose").role = "x"
+        for col in ("Trial 1", "Trial 2", "Trial 3"):
+            ds.get_meta(col).role = "trial"
+
+        # 1. Scatter with linear trendline + trials + error bars
+        fig = render_plot(ds, PlotConfig(chart_type="scatter", fit_type="linear", show_fit_line=True, show_jitter=True))
+        ax = fig.axes[0]
+        x_lo, x_hi = ax.get_xlim()
+        y_lo, y_hi = ax.get_ylim()
+        self.assertLess(x_lo, 0.0)
+        self.assertGreater(x_hi, 30.0)
+        self.assertLess(y_lo, 0.0)
+        # Trendline still spans full x-range from left axis through 0 out past max(x)
+        fit_lines = [ln for ln in ax.lines if "Best Fit" in (ln.get_label() or "")]
+        self.assertEqual(len(fit_lines), 1)
+        self.assertAlmostEqual(float(fit_lines[0].get_xdata()[0]), x_lo, places=5)
+        self.assertAlmostEqual(float(fit_lines[0].get_xdata()[-1]), x_hi, places=5)
+
+        # 2. Bar chart & box plot with a control group at y = 0 and jitter dots
+        grp_ds = parse_raw_text("Control,Low,High\n0,4,9\n0,5,10\n0,6,11\n", name="ZeroControl")
+        for ct in ("bar", "box"):
+            fig_g = render_plot(grp_ds, PlotConfig(chart_type=ct, show_jitter=True))
+            ax_g = fig_g.axes[0]
+            gx_lo, gx_hi = ax_g.get_xlim()
+            gy_lo, _ = ax_g.get_ylim()
+            self.assertLessEqual(gx_lo, -0.55)
+            self.assertGreaterEqual(gx_hi, 2.35)
+            self.assertLess(gy_lo, 0.0)
+
     def test_independent_horizontal_and_vertical_error_bars(self) -> None:
         examples = get_example_datasets()
         hooke = examples["IB Physics: Hooke's Law (X/Y Uncertainties & Worst-Fit)"]

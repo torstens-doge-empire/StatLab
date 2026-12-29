@@ -817,9 +817,9 @@ export function executeTest(dataset, testId, opts = {}) {
 
   const getGroups = () => {
     if (groupCol && names.includes(groupCol) && yName) {
-      return dataset.extractGroups({ groupCol, valueCol: yName, excludeOutliers });
+      return dataset.extractGroups({ xCol: xName, groupCol, valueCol: yName, excludeOutliers });
     }
-    return dataset.extractGroups({ wideCols: numCols, excludeOutliers });
+    return dataset.extractGroups({ xCol: xName, excludeOutliers });
   };
 
   if (testId === "descriptives") {

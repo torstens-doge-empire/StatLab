@@ -150,10 +150,12 @@ def execute_test(
     def _groups() -> dict[str, np.ndarray]:
         if group_col and group_col in dataset.col_names() and y_name:
             return dataset.extract_groups(
-                group_col=group_col, value_col=y_name, exclude_outliers=exclude_outliers
+                x_col=x_name, group_col=group_col, value_col=y_name, exclude_outliers=exclude_outliers
             )
-        cols = [c for c in (selected_cols or num_cols) if c in dataset.col_names()]
-        return dataset.extract_groups(wide_cols=cols, exclude_outliers=exclude_outliers)
+        if selected_cols:
+            cols = [c for c in selected_cols if c in dataset.col_names()]
+            return dataset.extract_groups(x_col=x_name, wide_cols=cols, exclude_outliers=exclude_outliers)
+        return dataset.extract_groups(x_col=x_name, exclude_outliers=exclude_outliers)
 
     if test_id == "descriptives":
         return run_descriptives(_groups(), alpha=alpha)

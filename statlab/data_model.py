@@ -509,23 +509,72 @@ class Dataset:
     def extract_groups(
         self,
         *,
+        x_col: str | None = None,
         group_col: str | None = None,
         value_col: str | None = None,
         wide_cols: list[str] | None = None,
         exclude_outliers: bool = False,
         outlier_method: str = "iqr",
     ) -> dict[str, np.ndarray]:
-        """Extract named numeric groups from either Long or Wide representation."""
+        """Extract named numeric groups from Replicate Trials (IV + Trial cols), Long, or Wide format."""
+        col_names = self.col_names()
+        trial_cols = [c for c in self.columns_with_role("trial") if c in col_names and self.is_numeric_column(c)]
+        role_y = [c for c in self.columns_with_role("y") if c in col_names]
+        use_trials_as_groups = (
+            wide_cols is None
+            and len(trial_cols) >= 2
+            and not (group_col and value_col and value_col in role_y and value_col not in trial_cols)
+        )
+        if use_trials_as_groups:
+            label_col: str | None = None
+            if group_col and group_col in col_names and group_col not in trial_cols:
+                label_col = group_col
+            elif x_col and x_col in col_names and x_col not in trial_cols:
+                label_col = x_col
+            else:
+                role_x = [c for c in self.columns_with_role("x") if c in col_names and c not in trial_cols]
+                role_g = [c for c in self.columns_with_role("group") if c in col_names and c not in trial_cols]
+                other = [
+                    c.name for c in self.columns
+                    if c.role not in ("ignore", "trial", "x_err", "y_err") and c.name not in trial_cols
+                ]
+                label_col = role_x[0] if role_x else (role_g[0] if role_g else (other[0] if other else None))
+
+            t_idxs = [self.col_index(c) for c in trial_cols]
+            lbl_idx = self.col_index(label_col) if label_col else -1
+            buckets: dict[str, list[float]] = {}
+            for row in self.rows:
+                vals: list[float] = []
+                for ti in t_idxs:
+                    v = try_parse_float(row[ti] if ti < len(row) else "")
+                    if v is not None:
+                        vals.append(v)
+                if not vals:
+                    continue
+                lbl = (row[lbl_idx] if 0 <= lbl_idx < len(row) else "").strip()
+                if not lbl:
+                    lbl = f"Group {len(buckets) + 1}"
+                buckets.setdefault(lbl, []).extend(vals)
+            out: dict[str, np.ndarray] = {}
+            for k, vals in buckets.items():
+                arr = np.array(vals, dtype=float)
+                if exclude_outliers and len(arr) >= 4:
+                    arr = arr[~detect_outliers_mask(arr, method=outlier_method)]
+                if len(arr) > 0:
+                    out[k] = arr
+            if out:
+                return out
+
         if group_col and value_col:
             g_idx = self.col_index(group_col)
             v_idx = self.col_index(value_col)
-            buckets: dict[str, list[float]] = {}
+            buckets = {}
             for row in self.rows:
                 g = (row[g_idx] if g_idx < len(row) else "").strip()
                 v = try_parse_float(row[v_idx] if v_idx < len(row) else "")
                 if g and v is not None:
                     buckets.setdefault(g, []).append(v)
-            out: dict[str, np.ndarray] = {}
+            out = {}
             for k, vals in buckets.items():
                 arr = np.array(vals, dtype=float)
                 if exclude_outliers and len(arr) >= 4:

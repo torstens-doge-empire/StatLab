@@ -162,7 +162,7 @@ class TestWizardDialog(Gtk.Dialog):
         if fmt == "long" and cat_cols and num_cols:
             groups = self.dataset.extract_groups(group_col=cat_cols[0], value_col=num_cols[0])
         else:
-            groups = self.dataset.extract_groups(wide_cols=num_cols)
+            groups = self.dataset.extract_groups()
 
         k = len(groups)
         if len(cat_cols) >= 2 and len(num_cols) >= 1:

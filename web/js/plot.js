@@ -403,9 +403,9 @@ export function renderSVGPlot(dataset, cfg, opts = {}) {
   if (statResult?.plotPayload?.cellGroups) {
     groups = statResult.plotPayload.cellGroups;
   } else if (groupCol && names.includes(groupCol) && defY) {
-    groups = dataset.extractGroups({ groupCol, valueCol: defY, excludeOutliers });
+    groups = dataset.extractGroups({ xCol: defX, groupCol, valueCol: defY, excludeOutliers });
   } else {
-    groups = dataset.extractGroups({ excludeOutliers });
+    groups = dataset.extractGroups({ xCol: defX, excludeOutliers });
   }
 
   const els = [];
@@ -989,7 +989,16 @@ export function renderSVGPlot(dataset, cfg, opts = {}) {
       const cxOf = (i) => plotL + stepX * (i + 0.5);
 
       let yMeta, xMeta;
-      if (groupCol && names.includes(groupCol) && defY) {
+      const trialColsG = dataset.columnsWithRole("trial").filter((c) => names.includes(c) && dataset.isNumericColumn(c));
+      if (trialColsG.length >= 2 && !(groupCol && defY && roleY.includes(defY) && !trialColsG.includes(defY))) {
+        const ivCol =
+          groupCol && names.includes(groupCol) && !trialColsG.includes(groupCol)
+            ? groupCol
+            : (defX && !trialColsG.includes(defX) ? defX : roleX[0] || null);
+        xMeta = ivCol ? dataset.getMeta(ivCol) : { name: "Group", unit: "", uncertainty: "", uncertainty_mode: "none" };
+        const ft = dataset.getMeta(trialColsG[0]);
+        yMeta = { name: "Value", unit: ft?.unit || "", uncertainty: ft?.uncertainty || "", uncertainty_mode: ft?.uncertainty_mode || "none" };
+      } else if (groupCol && names.includes(groupCol) && defY) {
         yMeta = dataset.getMeta(defY);
         xMeta = dataset.getMeta(groupCol);
       } else {

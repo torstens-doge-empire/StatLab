@@ -778,6 +778,39 @@ class TestGraphElementToggles(unittest.TestCase):
             self.assertGreaterEqual(gx_hi, 2.35)
             self.assertLess(gy_lo, 0.0)
 
+    def test_anova_and_box_plot_on_replicate_trial_rows(self) -> None:
+        raw = (
+            "Col 1,Col 2,Col 3,Col 4,Col 5,Col 6\n"
+            "0.0021,0.002,0.0025,0.0027,0.0027,0\n"
+            "0.0024,0.0025,0.0021,0.0025,0.0026,12.5\n"
+            "0.0036,0.0022,0.0027,0.0031,0.005,25\n"
+            "0.0037,0.0035,0.0029,0.0038,0.0035,50\n"
+            "0.0075,0.0089,0.0049,0.0063,0.0077,100\n"
+        )
+        ds = parse_raw_text(raw, name="DyeBiomass")
+        for col in ("Col 1", "Col 2", "Col 3", "Col 4", "Col 5"):
+            ds.get_meta(col).role = "trial"
+        ds.get_meta("Col 6").role = "x"
+
+        # Groups should be the 5 dye concentrations (0, 12.5, 25, 50, 100), not Col 1..Col 6
+        groups = ds.extract_groups()
+        self.assertEqual(list(groups.keys()), ["0", "12.5", "25", "50", "100"])
+        self.assertTrue(all(len(v) == 5 for v in groups.values()))
+
+        # Works both with default args and when explicitly passing group_col='Col 6'
+        for extra in ({}, {"group_col": "Col 6", "y_col": "Col 1"}):
+            res = execute_test(ds, "tukey_hsd", **extra)
+            self.assertEqual(res.metrics["df"], "(4, 20)")
+            self.assertEqual(res.cld_letters, {"0": "b", "12.5": "b", "25": "b", "50": "b", "100": "a"})
+            pair_labels = {f"{sp.group_a} - {sp.group_b}" for sp in res.sig_pairs}
+            self.assertIn("0 - 100", pair_labels)
+            self.assertIn("50 - 100", pair_labels)
+
+        # Box plot renders the 5 treatment groups on the x-axis
+        fig = render_plot(ds, PlotConfig(chart_type="box", sig_overlay="brackets_stars"), stat_result=res)
+        ax = fig.axes[0]
+        self.assertEqual([t.get_text() for t in ax.get_xticklabels()], ["0", "12.5", "25", "50", "100"])
+
     def test_independent_horizontal_and_vertical_error_bars(self) -> None:
         examples = get_example_datasets()
         hooke = examples["IB Physics: Hooke's Law (X/Y Uncertainties & Worst-Fit)"]

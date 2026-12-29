@@ -409,7 +409,56 @@ export class Dataset {
     return "wide";
   }
 
-  extractGroups({ groupCol = null, valueCol = null, wideCols = null, excludeOutliers = false, outlierMethod = "iqr" } = {}) {
+  extractGroups({ xCol = null, groupCol = null, valueCol = null, wideCols = null, excludeOutliers = false, outlierMethod = "iqr" } = {}) {
+    const colNames = this.colNames();
+    const trialCols = this.columnsWithRole("trial").filter((c) => colNames.includes(c) && this.isNumericColumn(c));
+    const roleY = this.columnsWithRole("y").filter((c) => colNames.includes(c));
+    const useTrialsAsGroups =
+      !wideCols &&
+      trialCols.length >= 2 &&
+      !(groupCol && valueCol && roleY.includes(valueCol) && !trialCols.includes(valueCol));
+
+    if (useTrialsAsGroups) {
+      let labelCol = null;
+      if (groupCol && colNames.includes(groupCol) && !trialCols.includes(groupCol)) {
+        labelCol = groupCol;
+      } else if (xCol && colNames.includes(xCol) && !trialCols.includes(xCol)) {
+        labelCol = xCol;
+      } else {
+        const roleX = this.columnsWithRole("x").filter((c) => colNames.includes(c) && !trialCols.includes(c));
+        const roleG = this.columnsWithRole("group").filter((c) => colNames.includes(c) && !trialCols.includes(c));
+        const other = this.columns
+          .filter((c) => !["ignore", "trial", "x_err", "y_err"].includes(c.role) && !trialCols.includes(c.name))
+          .map((c) => c.name);
+        labelCol = roleX[0] || roleG[0] || other[0] || null;
+      }
+      const tIdxs = trialCols.map((c) => this.colIndex(c));
+      const lblIdx = labelCol ? this.colIndex(labelCol) : -1;
+      const buckets = {};
+      for (const row of this.rows) {
+        const vals = [];
+        for (const ti of tIdxs) {
+          const v = tryParseFloat(ti < row.length ? row[ti] : "");
+          if (v !== null) vals.push(v);
+        }
+        if (!vals.length) continue;
+        let lbl = lblIdx >= 0 && lblIdx < row.length ? String(row[lblIdx] || "").trim() : "";
+        if (!lbl) lbl = `Group ${Object.keys(buckets).length + 1}`;
+        if (!buckets[lbl]) buckets[lbl] = [];
+        buckets[lbl].push(...vals);
+      }
+      const out = {};
+      for (const [k, vals] of Object.entries(buckets)) {
+        let arr = vals;
+        if (excludeOutliers && arr.length >= 4) {
+          const m = detectOutliersMask(arr, outlierMethod);
+          arr = arr.filter((_, i) => !m[i]);
+        }
+        if (arr.length) out[k] = arr;
+      }
+      if (Object.keys(out).length) return out;
+    }
+
     if (groupCol && valueCol && this.colIndex(groupCol) >= 0 && this.colIndex(valueCol) >= 0) {
       const gi = this.colIndex(groupCol);
       const vi = this.colIndex(valueCol);

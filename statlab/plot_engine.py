@@ -617,13 +617,13 @@ def render_plot(
         groups = stat_result.plot_payload["cell_groups"]
     elif group_col and default_y and group_col in dataset.col_names() and default_y in dataset.col_names():
         groups = dataset.extract_groups(
-            group_col=group_col, value_col=default_y, exclude_outliers=exclude_outliers
+            x_col=default_x, group_col=group_col, value_col=default_y, exclude_outliers=exclude_outliers
         )
     elif selected_cols:
         use_cols = [c for c in selected_cols if c in dataset.col_names()]
-        groups = dataset.extract_groups(wide_cols=use_cols, exclude_outliers=exclude_outliers)
+        groups = dataset.extract_groups(x_col=default_x, wide_cols=use_cols, exclude_outliers=exclude_outliers)
     else:
-        groups = dataset.extract_groups(exclude_outliers=exclude_outliers)
+        groups = dataset.extract_groups(x_col=default_x, exclude_outliers=exclude_outliers)
 
     ctype = cfg.chart_type
 
@@ -1080,7 +1080,21 @@ def render_plot(
                 else:
                     ax.margins(y=0.08)
 
-            if group_col and group_col in dataset.col_names() and default_y:
+            trial_cols_g = [c for c in dataset.columns_with_role("trial") if c in dataset.col_names() and dataset.is_numeric_column(c)]
+            if len(trial_cols_g) >= 2 and not selected_cols and not (group_col and default_y and default_y in role_y and default_y not in trial_cols_g):
+                iv_col = (
+                    group_col if (group_col and group_col in dataset.col_names() and group_col not in trial_cols_g)
+                    else (default_x if (default_x and default_x not in trial_cols_g) else (role_x[0] if role_x else None))
+                )
+                x_meta = dataset.get_meta(iv_col) if iv_col else ColumnMeta("Group")
+                first_t = dataset.get_meta(trial_cols_g[0])
+                y_meta = ColumnMeta(
+                    name="Value",
+                    unit=first_t.unit,
+                    uncertainty=first_t.uncertainty,
+                    uncertainty_mode=first_t.uncertainty_mode,
+                )
+            elif group_col and group_col in dataset.col_names() and default_y:
                 y_meta = dataset.get_meta(default_y)
                 x_meta = dataset.get_meta(group_col)
             else:

@@ -1250,7 +1250,7 @@ function openWizard() {
   const fmt = state.dataset.detectFormat();
   const groups = fmt === "long" && catCols.length && numCols.length
     ? state.dataset.extractGroups({ groupCol: catCols[0], valueCol: numCols[0] })
-    : state.dataset.extractGroups({ wideCols: numCols });
+    : state.dataset.extractGroups();
   const k = Object.keys(groups).length;
   wizState.design = catCols.length >= 2 && numCols.length >= 1 ? "twoway" : k <= 1 ? "1" : k === 2 ? "2" : "3plus";
   wizState.autoNote = "";

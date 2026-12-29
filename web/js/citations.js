@@ -5,7 +5,7 @@
 export const STATLAB_META = {
   appName: "StatLab",
   version: "1.0.0",
-  author: "torstens-doge-empire",
+  author: "Schmole, Torsten",
   repoUrl: "https://github.com/torstens-doge-empire/StatLab",
 };
 
@@ -22,6 +22,43 @@ const MONTHS_IEEE = [
   "Jul.", "Aug.", "Sep.", "Oct.", "Nov.", "Dec.",
 ];
 
+function formatAuthor(author) {
+  const raw = String(author || "").trim();
+  let last = raw;
+  let given = "";
+  if (raw.includes(",")) {
+    const idx = raw.indexOf(",");
+    last = raw.slice(0, idx).trim();
+    given = raw.slice(idx + 1).trim();
+  } else if (raw.includes(" ")) {
+    const parts = raw.split(/\s+/);
+    last = parts.pop();
+    given = parts.join(" ");
+  } else {
+    return {
+      apa: `${raw}.`,
+      mla: `${raw}.`,
+      chicago: `${raw}.`,
+      ieee: raw,
+      bibtex: raw,
+      last: raw,
+    };
+  }
+  const initials = given
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((tok) => `${tok[0].toUpperCase()}.`)
+    .join(" ");
+  return {
+    apa: initials ? `${last}, ${initials}` : `${last}.`,
+    mla: given ? `${last}, ${given}.` : `${last}.`,
+    chicago: given ? `${last}, ${given}.` : `${last}.`,
+    ieee: `${initials} ${last}`.trim(),
+    bibtex: given ? `${last}, ${given}` : last,
+    last,
+  };
+}
+
 export function generateCitations({
   accessDate = new Date(),
   includeAccessDate = true,
@@ -37,27 +74,28 @@ export function generateCitations({
   const mAbbr = MONTHS_ABBR[d.getMonth()];
   const mIeee = MONTHS_IEEE[d.getMonth()];
   const iso = `${yr}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const a = formatAuthor(author);
 
   const apa = includeAccessDate
-    ? `${author}. (${yr}). ${appName} (Version ${version}) [Computer software]. GitHub. Retrieved ${mFull} ${day}, ${yr}, from ${repoUrl}`
-    : `${author}. (${yr}). ${appName} (Version ${version}) [Computer software]. GitHub. ${repoUrl}`;
+    ? `${a.apa} (${yr}). ${appName} (Version ${version}) [Computer software]. GitHub. Retrieved ${mFull} ${day}, ${yr}, from ${repoUrl}`
+    : `${a.apa} (${yr}). ${appName} (Version ${version}) [Computer software]. GitHub. ${repoUrl}`;
 
   const mla = includeAccessDate
-    ? `${author}. ${appName}. Version ${version}, GitHub, ${yr}, ${repoUrl}. Accessed ${day} ${mAbbr} ${yr}.`
-    : `${author}. ${appName}. Version ${version}, GitHub, ${yr}, ${repoUrl}.`;
+    ? `${a.mla} ${appName}. Version ${version}, GitHub, ${yr}, ${repoUrl}. Accessed ${day} ${mAbbr} ${yr}.`
+    : `${a.mla} ${appName}. Version ${version}, GitHub, ${yr}, ${repoUrl}.`;
 
   const chicago = includeAccessDate
-    ? `${author}. ${yr}. ${appName} (version ${version}). GitHub. Accessed ${mFull} ${day}, ${yr}. ${repoUrl}.`
-    : `${author}. ${yr}. ${appName} (version ${version}). GitHub. ${repoUrl}.`;
+    ? `${a.chicago} ${yr}. ${appName} (version ${version}). GitHub. Accessed ${mFull} ${day}, ${yr}. ${repoUrl}.`
+    : `${a.chicago} ${yr}. ${appName} (version ${version}). GitHub. ${repoUrl}.`;
 
   const ieee = includeAccessDate
-    ? `${author}, "${appName}," version ${version}, ${yr}. [Online]. Available: ${repoUrl}. [Accessed: ${mIeee} ${day}, ${yr}].`
-    : `${author}, "${appName}," version ${version}, ${yr}. [Online]. Available: ${repoUrl}.`;
+    ? `${a.ieee}, "${appName}," version ${version}, ${yr}. [Online]. Available: ${repoUrl}. [Accessed: ${mIeee} ${day}, ${yr}].`
+    : `${a.ieee}, "${appName}," version ${version}, ${yr}. [Online]. Available: ${repoUrl}.`;
 
   const bibNote = includeAccessDate ? `,\n  note    = {Accessed: ${iso}}` : "";
   const bibtex =
     `@software{statlab_${yr},\n` +
-    `  author  = {${author}},\n` +
+    `  author  = {${a.bibtex}},\n` +
     `  title   = {{${appName}}: Visual Statistics and Publication Graphing Studio},\n` +
     `  version = {${version}},\n` +
     `  year    = {${yr}},\n` +
@@ -65,9 +103,9 @@ export function generateCitations({
     `}`;
 
   return [
-    { styleId: "apa", styleName: "APA (7th ed.)", reference: apa, inText: `(${author}, ${yr})` },
-    { styleId: "mla", styleName: "MLA (9th ed.)", reference: mla, inText: `(${author})` },
-    { styleId: "chicago", styleName: "Chicago (17th ed.)", reference: chicago, inText: `(${author} ${yr})` },
+    { styleId: "apa", styleName: "APA (7th ed.)", reference: apa, inText: `(${a.last}, ${yr})` },
+    { styleId: "mla", styleName: "MLA (9th ed.)", reference: mla, inText: `(${a.last})` },
+    { styleId: "chicago", styleName: "Chicago (17th ed.)", reference: chicago, inText: `(${a.last} ${yr})` },
     { styleId: "ieee", styleName: "IEEE", reference: ieee, inText: "[1]" },
     { styleId: "bibtex", styleName: "BibTeX (LaTeX)", reference: bibtex, inText: `\\cite{statlab_${yr}}` },
   ];

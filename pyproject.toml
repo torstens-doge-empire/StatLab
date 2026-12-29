@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "statlab"
+version = "1.0.0"
+description = "StatLab — Visual-first Linux statistics and publication graphing studio"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "matplotlib"]
+
+[project.scripts]
+statlab = "statlab.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["statlab*"]

@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en" data-ui-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StatLab — Visual Statistics & Publication Graphing Studio</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Calm Top Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-name">StatLab</span>
+      </div>
+
+      <div class="dropdown" id="data-dropdown">
+        <button class="btn btn-subtle" id="btn-data-menu" aria-haspopup="true" aria-expanded="false">
+          Data ▾
+        </button>
+        <div class="dropdown-menu" id="data-menu" role="menu">
+          <button class="menu-item" id="mi-new">New Blank Project <kbd>Ctrl+N</kbd></button>
+          <button class="menu-item" id="mi-paste">Paste Raw Data… <kbd>Ctrl+Shift+V</kbd></button>
+          <button class="menu-item" id="mi-open">Open CSV / JSON / .statlab… <kbd>Ctrl+O</kbd></button>
+          <button class="menu-item" id="mi-save">Save Project (.statlab) <kbd>Ctrl+S</kbd></button>
+          <div class="menu-sep"></div>
+          <div class="menu-label">Load Example Dataset</div>
+          <div id="examples-menu-list"></div>
+          <div class="menu-sep"></div>
+          <button class="menu-item" id="mi-replicates">Average Repeated Trials (IB)…</button>
+          <button class="menu-item" id="mi-linearize">Linearize Curved Data…</button>
+          <button class="menu-item" id="mi-transpose">Transpose Table (Rows ↔ Columns)</button>
+          <button class="menu-item" id="mi-col-meta">Edit Column Units &amp; ± Errors…</button>
+          <button class="menu-item" id="mi-export-csv">Export Data Table as CSV</button>
+          <div class="menu-sep"></div>
+          <button class="menu-item" id="mi-cite">Cite StatLab (APA / MLA / BibTeX)…</button>
+        </div>
+      </div>
+
+      <button class="btn btn-subtle" id="btn-wizard" title="3 quick questions to pick the right graph and test">
+        ✦ Help Me Pick
+      </button>
+    </div>
+
+    <nav class="view-switcher" aria-label="Primary View">
+      <button class="seg-btn active" data-view="diagram">Graph</button>
+      <button class="seg-btn" data-view="data">Data &amp; Results</button>
+      <button class="seg-btn" data-view="finalize">Finalize</button>
+    </nav>
+
+    <div class="topbar-right">
+      <button class="btn btn-icon" id="btn-ui-theme" title="Toggle Light / Dark UI">☀</button>
+      <button class="btn btn-icon" id="btn-fullscreen" title="Toggle Fullscreen">⛶</button>
+      <button class="btn btn-subtle" id="btn-copy-img" title="Copy graph to clipboard for Google Docs, Word, or Slides">Copy Graph</button>
+      <button class="btn btn-primary" id="btn-export" title="Save high-res PNG, SVG, PDF, or WebP">Save Image…</button>
+    </div>
+  </header>
+
+  <input type="file" id="hidden-file-input" accept=".csv,.tsv,.txt,.json,.statlab" hidden />
+
+  <!-- VIEW 1: Streamlined 2-Pane Diagram Studio -->
+  <main class="workspace" id="view-diagram">
+    <section class="stage-col">
+      <div class="card canvas-card" id="canvas-card">
+        <!-- Welcoming Empty-State Onboarding (shown when sheet has no data yet) -->
+        <div class="empty-stage" id="empty-stage">
+          <div class="empty-card">
+            <img src="favicon.svg" alt="StatLab" class="empty-logo" width="56" height="56" />
+            <h1 class="empty-title">Make a Lab Graph in Seconds</h1>
+            <p class="empty-sub">Paste your numbers from Google Sheets or Excel, type straight into the table, or try a quick lab example below.</p>
+            <div class="empty-actions">
+              <button class="btn btn-primary" id="btn-empty-paste">Paste Data</button>
+              <button class="btn btn-subtle" id="btn-empty-sheet">Type in Table</button>
+              <button class="btn btn-subtle" id="btn-empty-open">Open File</button>
+            </div>
+            <div class="empty-sep"></div>
+            <div class="muted">Or try a high school / IB lab example:</div>
+            <div class="empty-chips">
+              <button class="chip-btn" data-sample="IB Physics: Hooke's Law (X/Y Uncertainties &amp; Worst-Fit)">Hooke's Law (Error Bars)</button>
+              <button class="chip-btn" data-sample="IB Physics: Pendulum Period vs Length (Linearization)">Pendulum (Linearize Curve)</button>
+              <button class="chip-btn" data-sample="One-Way ANOVA &amp; Tukey's HSD: Plant Growth">Plant Growth (Compare Groups)</button>
+            </div>
+          </div>
+        </div>
+        <div class="graph-bar" id="graph-bar" hidden>
+          <div class="dropdown" id="graph-opts-dropdown">
+            <button class="btn btn-sm" id="btn-graph-opts" aria-haspopup="true" aria-expanded="false" title="Toggle visual elements for this graph (best-fit, 95% CI, error bars, mean, individual trials, outliers, equation box…)">
+              Graph Elements ▾
+            </button>
+            <div class="dropdown-menu graph-opts-menu" id="graph-opts-menu" role="menu"></div>
+          </div>
+        </div>
+        <div class="plot-host" id="plot-host" hidden></div>
+        <div class="plot-tooltip" id="plot-tooltip" hidden></div>
+      </div>
+
+      <!-- Compact 1-Row Numeric Summary Strip -->
+      <div class="card summary-strip" id="summary-strip" hidden>
+        <div class="summary-top">
+          <div class="summary-pills" id="summary-pills"></div>
+          <button class="btn-link" id="btn-goto-tables">View Tables →</button>
+        </div>
+        <div class="warn-banner" id="summary-warn" hidden>
+          <span id="summary-warn-text"></span>
+          <button class="btn btn-sm" id="summary-warn-btn">Switch Test</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Simple High-School-First Sidebar + Clean Advanced Options Toggle -->
+    <aside class="sidebar-col">
+      <!-- CARD 1: Graph Setup -->
+      <div class="card inspector-card">
+        <h2 class="card-title">1. Graph Setup</h2>
+        <div class="field-row" title="Choose your graph type">
+          <label for="sel-chart">Graph</label>
+          <select id="sel-chart" title="Choose your graph type"></select>
+        </div>
+        <div class="field-row" title="Horizontal (independent) column">
+          <label for="sel-x">X Axis</label>
+          <select id="sel-x" title="Horizontal (independent) column"></select>
+        </div>
+        <div class="field-row" title="Vertical (dependent) column">
+          <label for="sel-y">Y Axis</label>
+          <select id="sel-y" title="Vertical (dependent) column"></select>
+        </div>
+        <div class="field-row" title="Pick what math or stats to calculate">
+          <label for="sel-test">Analysis</label>
+          <select id="sel-test" title="Pick what math or stats to calculate"></select>
+        </div>
+        <button class="btn-link wizard-cta" id="btn-wizard-inline" title="3 quick questions to pick the right test">
+          Not sure which test? Help me pick ›
+        </button>
+      </div>
+
+      <!-- CARD 2: Title, Labels & Units -->
+      <div class="card inspector-card">
+        <h2 class="card-title">2. Title, Labels &amp; Units</h2>
+        <div class="field-row" title="Main title at top of graph">
+          <label for="inp-title">Title</label>
+          <input type="text" id="inp-title" placeholder="Graph title" title="Main title at top of graph" />
+        </div>
+        <div class="field-row">
+          <label for="inp-xlabel">X Axis</label>
+          <div class="axis-inline-grid">
+            <input type="text" id="inp-xlabel" placeholder="Label" title="Horizontal axis name (blank = column name)" />
+            <input type="text" id="inp-xunit" placeholder="Unit" title="Units (e.g. s, m, °C)" />
+            <input type="text" id="inp-xunc" placeholder="± Err" title="Measurement uncertainty (e.g. 0.05 or 2%)" />
+          </div>
+        </div>
+        <div class="field-row">
+          <label for="inp-ylabel">Y Axis</label>
+          <div class="axis-inline-grid">
+            <input type="text" id="inp-ylabel" placeholder="Label" title="Vertical axis name (blank = column name)" />
+            <input type="text" id="inp-yunit" placeholder="Unit" title="Units (e.g. cm, N, mL)" />
+            <input type="text" id="inp-yunc" placeholder="± Err" title="Measurement uncertainty (e.g. 0.1 or 5%)" />
+          </div>
+        </div>
+        <label class="check-row" title="Switch between Mass (g ± 0.1 g) and IB Mass / g (± 0.1 g)">
+          <input type="checkbox" id="chk-ib-notation" /> IB slash labels (e.g. Force / N (± 0.05 N))
+        </label>
+      </div>
+
+      <!-- CARD 3: Best-Fit, Error Bars & Linearize -->
+      <div class="card inspector-card">
+        <h2 class="card-title">3. Best-Fit, Error Bars &amp; Linearize</h2>
+        <div class="field-row" title="Add a straight or curved trendline">
+          <label for="sel-fit">Best-Fit</label>
+          <select id="sel-fit" title="Add a straight or curved trendline">
+            <option value="none">None</option>
+            <option value="linear">Straight Line (y = mx + b)</option>
+            <option value="poly2">Curved — Quadratic (x²)</option>
+            <option value="poly3">Curved — Cubic (x³)</option>
+            <option value="exponential">Exponential (a·e^bx)</option>
+            <option value="power">Power Law (a·x^b)</option>
+            <option value="logarithmic">Logarithmic (a·ln x + b)</option>
+          </select>
+        </div>
+        <div class="field-row" title="Horizontal error bar source">
+          <label for="sel-xerr">X Errors</label>
+          <select id="sel-xerr" title="Horizontal error bar source">
+            <option value="none">None</option>
+            <option value="meta">From X ± Above</option>
+            <option value="column">From Δx Column</option>
+          </select>
+        </div>
+        <div class="field-row" id="row-xerr-col" hidden title="Column containing horizontal error bar values (Δx)">
+          <label for="sel-xerr-col">Δx Col</label>
+          <select id="sel-xerr-col" title="Horizontal error bars (Δx)"></select>
+        </div>
+        <div class="field-row" title="Vertical error bar source">
+          <label for="sel-yerr">Y Errors</label>
+          <select id="sel-yerr" title="Vertical error bar source">
+            <option value="none">None</option>
+            <option value="meta">From Y ± Above</option>
+            <option value="column">From Δy Column</option>
+            <option value="sd">Auto Spread (SD)</option>
+            <option value="half_range">IB Half-Range</option>
+            <option value="sem">SEM (Group Bar)</option>
+            <option value="ci95">95% CI (Group Bar)</option>
+          </select>
+        </div>
+        <div class="field-row" id="row-yerr-col" hidden title="Column containing vertical error bar values (Δy)">
+          <label for="sel-yerr-col">Δy Col</label>
+          <select id="sel-yerr-col" title="Vertical error bars (Δy)"></select>
+        </div>
+        <div class="field-row" title="Straighten a curved graph">
+          <label for="sel-lin-preset">Linearize</label>
+          <div class="lin-quick-row">
+            <select id="sel-lin-preset" title="Common scientific linearization model"></select>
+            <button class="btn btn-sm" id="btn-auto-lin" title="Automatically find the best transform to make your curve straight">✦ Auto</button>
+            <button class="btn btn-sm" id="btn-reset-lin" hidden title="Unlinearize and return to raw X vs Y data">Raw</button>
+          </div>
+        </div>
+        <label class="check-row" title="Draw steepest &amp; shallowest lines through error bars (m ± Δm)">
+          <input type="checkbox" id="chk-ib-grad" /> Show IB Max/Min Worst-Fit Lines
+        </label>
+      </div>
+
+      <!-- CLEAN SINGLE TOGGLE FOR ADVANCED OPTIONS (OFF by default) -->
+      <div class="card adv-toggle-card">
+        <label class="adv-toggle-row" for="chk-adv-mode">
+          <div>
+            <div class="adv-toggle-title">Advanced Options</div>
+            <div class="muted adv-toggle-sub">All 26 stats tests, custom transforms, style &amp; log scales</div>
+          </div>
+          <input type="checkbox" class="toggle-switch" id="chk-adv-mode" />
+        </label>
+      </div>
+
+      <!-- ADVANCED OPTIONS CONTAINER (Hidden until toggled ON) -->
+      <div class="adv-panel" id="adv-panel" hidden>
+        <details class="accordion">
+          <summary>Custom Linearization &amp; ± Propagation</summary>
+          <div class="accordion-body">
+            <div class="field-row" title="Transform horizontal X values and Δx">
+              <label for="sel-lin-x">X Transform</label>
+              <select id="sel-lin-x" title="Transform horizontal X values and Δx"></select>
+            </div>
+            <div class="field-row" id="row-lin-xpow" hidden title="Custom exponent for x^p">
+              <label for="inp-lin-xpow">X Power (p)</label>
+              <input type="number" id="inp-lin-xpow" step="0.5" min="-10" max="10" value="2" />
+            </div>
+            <div class="field-row" title="Transform vertical Y values and Δy">
+              <label for="sel-lin-y">Y Transform</label>
+              <select id="sel-lin-y" title="Transform vertical Y values and Δy"></select>
+            </div>
+            <div class="field-row" id="row-lin-ypow" hidden title="Custom exponent for y^p">
+              <label for="inp-lin-ypow">Y Power (p)</label>
+              <input type="number" id="inp-lin-ypow" step="0.5" min="-10" max="10" value="2" />
+            </div>
+            <div class="field-row" title="How Δx and Δy propagate through transforms">
+              <label for="sel-unc-prop">± Method</label>
+              <select id="sel-unc-prop" title="How Δx and Δy propagate through transforms">
+                <option value="calculus">First-Order (|f'(v)|·Δv)</option>
+                <option value="half_range">IB Half-Range (max−min)/2</option>
+              </select>
+            </div>
+            <button class="btn btn-sm" id="btn-save-lin-sheet" style="margin-top:4px;" title="Add transformed X', Y', ΔX', ΔY' columns to the Data Table">Save Linearized Columns to Table…</button>
+          </div>
+        </details>
+
+        <details class="accordion">
+          <summary>Overlays, ± Mode &amp; Outliers</summary>
+          <div class="accordion-body">
+            <div class="field-row" title="Fixed value or percentage uncertainty">
+              <label>± Mode</label>
+              <div class="err-cols-inline">
+                <label>X</label>
+                <select id="sel-xunc-mode" title="Fixed value or percent X uncertainty">
+                  <option value="fixed">Fixed ±</option>
+                  <option value="percent">%</option>
+                  <option value="none">Off</option>
+                </select>
+                <label>Y</label>
+                <select id="sel-yunc-mode" title="Fixed value or percent Y uncertainty">
+                  <option value="fixed">Fixed ±</option>
+                  <option value="percent">%</option>
+                  <option value="none">Off</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-row" title="Statistical significance plot overlay">
+              <label for="sel-sig">Sig. Markers</label>
+              <select id="sel-sig" title="Statistical significance plot overlay">
+                <option value="brackets_stars">Brackets (*, **, ***)</option>
+                <option value="brackets_p">Brackets (exact p)</option>
+                <option value="cld">Compact Letters (a, b)</option>
+                <option value="none">None</option>
+              </select>
+            </div>
+            <label class="check-row" title="Shaded linear regression confidence band"><input type="checkbox" id="chk-ci-band" /> Show 95% Confidence Band</label>
+            <label class="check-row" title="Fit error plot below graph"><input type="checkbox" id="chk-residuals" /> Show Residuals Subplot</label>
+            <label class="check-row" title="Overlay fit equation and metrics"><input type="checkbox" id="chk-eq-box" checked /> Show Equation / R² Box</label>
+            <label class="check-row" title="Show raw points on groups"><input type="checkbox" id="chk-jitter" checked /> Show Individual Points on Groups</label>
+            <label class="check-row" title="Omit flagged outliers from calculations"><input type="checkbox" id="chk-excl-out" /> Exclude Flagged Outliers from Test</label>
+          </div>
+        </details>
+
+        <details class="accordion">
+          <summary>Grouping, Factors &amp; Alpha (α)</summary>
+          <div class="accordion-body">
+            <div class="field-row" title="Primary category grouping variable">
+              <label for="sel-group">Group / Fac A</label>
+              <select id="sel-group" title="Primary category grouping variable"></select>
+            </div>
+            <div class="field-row" title="Secondary two-way factor variable">
+              <label for="sel-factorb">Factor B</label>
+              <select id="sel-factorb" title="Secondary two-way factor variable"></select>
+            </div>
+            <div class="field-row" title="Statistical significance threshold">
+              <label for="sel-alpha">Alpha (α)</label>
+              <select id="sel-alpha" title="Statistical significance threshold">
+                <option value="0.05">α = 0.05</option>
+                <option value="0.01">α = 0.01</option>
+                <option value="0.001">α = 0.001</option>
+                <option value="0.10">α = 0.10</option>
+              </select>
+            </div>
+            <div class="field-row" title="Benchmark mean for 1-sample test">
+              <label for="inp-popmean">1-Samp μ₀</label>
+              <input type="number" id="inp-popmean" step="0.5" value="0" title="Benchmark mean for 1-sample test" />
+            </div>
+          </div>
+        </details>
+
+        <details class="accordion">
+          <summary>Graph Style &amp; Log Scales</summary>
+          <div class="accordion-body">
+            <div class="field-row" title="Secondary heading under title">
+              <label for="inp-subtitle">Subtitle</label>
+              <input type="text" id="inp-subtitle" placeholder="Optional subtitle" title="Secondary heading under title" />
+            </div>
+            <div class="field-row" title="Figure background color theme">
+              <label for="sel-plot-theme">Theme</label>
+              <select id="sel-plot-theme" title="Figure background color theme">
+                <option value="publication_white">Publication White</option>
+                <option value="clean_light">Clean Light</option>
+                <option value="modern_dark">Modern Dark</option>
+                <option value="minimal_gray">Minimal Gray</option>
+              </select>
+            </div>
+            <div class="field-row" title="Diagram color scheme palette">
+              <label for="sel-palette">Palette</label>
+              <select id="sel-palette" title="Diagram color scheme palette">
+                <option value="okabe_ito">Okabe-Ito (Colorblind-Safe)</option>
+                <option value="muted_research">Muted Research</option>
+                <option value="viridis">Viridis</option>
+                <option value="tab10">Tab10</option>
+                <option value="monochrome">Monochrome</option>
+              </select>
+            </div>
+            <div class="field-row" title="Figure text font size">
+              <label for="inp-fontsize">Font Size</label>
+              <input type="number" id="inp-fontsize" min="8" max="20" value="12" title="Figure text font size" />
+            </div>
+            <div class="check-inline">
+              <label class="check-row" title="Toggle background gridlines"><input type="checkbox" id="chk-grid" checked /> Grid</label>
+              <label class="check-row" title="Logarithmic horizontal axis scale"><input type="checkbox" id="chk-logx" /> Log X</label>
+              <label class="check-row" title="Logarithmic vertical axis scale"><input type="checkbox" id="chk-logy" /> Log Y</label>
+            </div>
+          </div>
+        </details>
+      </div>
+    </aside>
+  </main>
+
+  <!-- VIEW 2: Calm Data Table & Results -->
+  <main class="data-view" id="view-data" hidden>
+    <section class="card data-sheet-card">
+      <div class="section-bar">
+        <div class="bar-left">
+          <h2 class="card-title">Data Table</h2>
+          <button class="btn btn-sm" id="btn-grid-paste" title="Paste data from Google Sheets, Excel, or CSV">Paste Data</button>
+          <button class="btn btn-sm" id="btn-add-row" title="Add new blank row">+ Row</button>
+          <button class="btn btn-sm" id="btn-del-row" title="Delete highlighted or active row">− Row</button>
+          <button class="btn btn-sm" id="btn-add-col" title="Add new blank column">+ Col</button>
+          <button class="btn btn-sm" id="btn-del-col" title="Delete highlighted or active column">− Col</button>
+          <button class="btn btn-sm" id="btn-undo" title="Undo (Ctrl+Z)">Undo</button>
+          <button class="btn btn-sm" id="btn-transpose" title="Flip rows into columns and columns into rows">⇄ Transpose</button>
+          <div class="dropdown" id="lab-tools-dropdown">
+            <button class="btn btn-sm" id="btn-lab-tools" title="Units &amp; errors, average trials, linearize curve, transpose, redo">Lab Tools ▾</button>
+            <div class="dropdown-menu" id="lab-tools-menu" role="menu">
+              <button class="menu-item" id="btn-grid-meta">Edit Column Units &amp; ± Errors…</button>
+              <button class="menu-item" id="btn-grid-agg">Average Repeated Trials (IB)…</button>
+              <button class="menu-item" id="btn-grid-lin">Linearize Curved Data…</button>
+              <button class="menu-item" id="btn-grid-transpose">Transpose Table (Rows ↔ Columns)</button>
+              <div class="menu-sep"></div>
+              <button class="menu-item" id="btn-redo">Redo Last Edit <kbd>Ctrl+Y</kbd></button>
+            </div>
+          </div>
+          <label class="switch-chip" for="chk-sheet-flag-out" title="Toggle outlier highlighting in the Data Table and graph">
+            <span>Flag Outliers</span>
+            <input type="checkbox" class="mini-switch" id="chk-sheet-flag-out" checked />
+          </label>
+          <button class="btn btn-sm" id="btn-sheet-tools" title="Show/hide formula bar and column layout helper">Formula &amp; Layout</button>
+        </div>
+        <span class="muted" id="data-meta-summary"></span>
+      </div>
+      <!-- Optional Data Structure Bar (hidden until Formula & Layout toggled ON) -->
+      <div class="xl-struct-bar" id="xl-struct-bar" hidden>
+        <label class="xl-struct-lbl" for="sel-data-layout" title="Assign how columns relate to each other">Data Structure:</label>
+        <select id="sel-data-layout" class="xl-struct-select" title="Tag columns as Trials, Groups, Series, or XY">
+          <option value="auto">Auto-Detect</option>
+          <option value="xy">XY + Errors</option>
+          <option value="trials">Repeated Trials (vs X)</option>
+          <option value="groups">Treatment Groups (Compare)</option>
+          <option value="series">Multi-Series XY (Same X)</option>
+        </select>
+        <button class="btn btn-sm" id="btn-apply-layout" title="Apply chosen column roles and update diagram">Apply</button>
+        <span class="muted xl-struct-tip">Click row numbers or A/B/C headers to select &amp; delete • Formulas like =AVERAGE(A1:A5) work in any cell.</span>
+      </div>
+      <!-- Optional Excel-style Formula Bar (hidden until Formula & Layout toggled ON) -->
+      <div class="xl-formula-bar" id="xl-formula-bar" hidden>
+        <span class="xl-ref-badge" id="xl-cell-ref">A1</span>
+        <span class="xl-fx">fx</span>
+        <input type="text" class="xl-formula-input" id="xl-formula-input" placeholder="Enter value or formula (e.g. =AVERAGE(A1:A5), =A1*2+1)" />
+        <span class="muted xl-sel-stats" id="xl-sel-stats"></span>
+      </div>
+      <div class="table-wrap xl-table-wrap">
+        <table class="data-table xl-table" id="data-table"></table>
+      </div>
+    </section>
+
+    <section class="card results-card">
+      <div class="section-bar">
+        <h2 class="card-title" id="results-heading">Numeric Statistical Tables</h2>
+        <div class="bar-right">
+          <button class="btn btn-sm" id="btn-copy-csv">Copy CSV</button>
+          <button class="btn btn-sm" id="btn-copy-md">Copy Markdown</button>
+          <button class="btn btn-sm" id="btn-copy-latex">Copy LaTeX</button>
+        </div>
+      </div>
+      <div id="results-body" class="results-body"></div>
+    </section>
+  </main>
+
+  <!-- VIEW 3: Calm Finalize & Styling Studio -->
+  <main class="workspace" id="view-finalize" hidden>
+    <section class="stage-col">
+      <div class="card canvas-card" id="fin-canvas-card">
+        <div class="graph-bar" id="fin-graph-bar">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <strong style="font-size:13px;">Final Graph Preview</strong>
+            <span class="muted">Changes update live — ready to copy or export</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button class="btn btn-sm" id="btn-fin-cite" title="Generate APA, MLA, Chicago, IEEE, or BibTeX citations for your lab report">Cite StatLab…</button>
+            <button class="btn btn-sm" id="btn-fin-reset-all" title="Restore default colors, font, opacity, and sizing">Reset Style</button>
+          </div>
+        </div>
+        <div class="fin-empty" id="fin-empty-stage">
+          <div class="muted">Add data on the Graph or Data &amp; Results tab to style and finalize your graph.</div>
+          <button class="btn btn-subtle" id="btn-fin-goto-graph">Go to Graph Tab</button>
+        </div>
+        <div class="plot-host" id="fin-plot-host" hidden></div>
+        <div class="plot-tooltip" id="fin-plot-tooltip" hidden></div>
+      </div>
+    </section>
+
+    <aside class="sidebar-col">
+      <!-- CARD 1: Theme & Element Colors -->
+      <div class="card inspector-card">
+        <div class="fin-card-hdr">
+          <h2 class="card-title">1. Theme &amp; Colors</h2>
+          <button class="btn-link" id="btn-fin-reset-colors" title="Clear custom colors and use the selected palette">Reset Colors</button>
+        </div>
+        <div class="field-row" title="Figure background and contrast preset">
+          <label for="fin-theme">Theme</label>
+          <select id="fin-theme">
+            <option value="publication_white">Publication White</option>
+            <option value="clean_light">Clean Light</option>
+            <option value="modern_dark">Modern Dark</option>
+            <option value="minimal_gray">Minimal Gray</option>
+          </select>
+        </div>
+        <div class="field-row" title="Overall color scheme for points, lines, and groups">
+          <label for="fin-palette">Palette</label>
+          <select id="fin-palette">
+            <option value="okabe_ito">Okabe-Ito (Colorblind-Safe)</option>
+            <option value="muted_research">Muted Research</option>
+            <option value="viridis">Viridis</option>
+            <option value="tab10">Tab10</option>
+            <option value="monochrome">Monochrome</option>
+          </select>
+        </div>
+        <div class="color-grid">
+          <label class="color-cell" title="Color for data points, bars, or boxes">
+            <span>Data</span>
+            <input type="color" class="color-swatch" id="fin-col-data" value="#0072B2" />
+          </label>
+          <label class="color-cell" title="Color for best-fit trendline or KDE">
+            <span>Best-Fit</span>
+            <input type="color" class="color-swatch" id="fin-col-fit" value="#E69F00" />
+          </label>
+          <label class="color-cell" title="Color for error bars">
+            <span>Errors</span>
+            <input type="color" class="color-swatch" id="fin-col-err" value="#0072B2" />
+          </label>
+          <label class="color-cell" title="Color for 95% confidence band">
+            <span>95% CI</span>
+            <input type="color" class="color-swatch" id="fin-col-ci" value="#E69F00" />
+          </label>
+        </div>
+      </div>
+
+      <!-- CARD 2: Font & Text -->
+      <div class="card inspector-card">
+        <h2 class="card-title">2. Font &amp; Text</h2>
+        <div class="field-row" title="Typeface used for titles, axes, and labels">
+          <label for="fin-font">Font</label>
+          <select id="fin-font"></select>
+        </div>
+        <div class="field-row" title="Base font size (pt)">
+          <label for="fin-fontsize">Text Size</label>
+          <div class="range-row">
+            <input type="range" id="fin-fontsize" min="8" max="20" step="1" value="12" />
+            <span class="range-val" id="val-fin-fontsize">12 pt</span>
+          </div>
+        </div>
+        <div class="field-row" title="Secondary heading below main title">
+          <label for="fin-subtitle">Subtitle</label>
+          <input type="text" id="fin-subtitle" placeholder="Optional subtitle under title" />
+        </div>
+        <label class="switch-row" title="Bold graph title">
+          <span>Bold Title</span>
+          <input type="checkbox" class="mini-switch" id="fin-bold" checked />
+        </label>
+        <label class="switch-row" title="Show background gridlines">
+          <span>Gridlines</span>
+          <input type="checkbox" class="mini-switch" id="fin-grid" checked />
+        </label>
+      </div>
+
+      <!-- CARD 3: Opacity & Sizing -->
+      <div class="card inspector-card">
+        <h2 class="card-title">3. Opacity &amp; Sizing</h2>
+        <div class="field-row" title="Opacity of data points, bars, or boxes">
+          <label for="fin-data-alpha">Data %</label>
+          <div class="range-row">
+            <input type="range" id="fin-data-alpha" min="15" max="100" step="5" value="90" />
+            <span class="range-val" id="val-fin-data-alpha">90%</span>
+          </div>
+        </div>
+        <div class="field-row" title="Opacity of trendlines and lines">
+          <label for="fin-line-alpha">Line %</label>
+          <div class="range-row">
+            <input type="range" id="fin-line-alpha" min="15" max="100" step="5" value="100" />
+            <span class="range-val" id="val-fin-line-alpha">100%</span>
+          </div>
+        </div>
+        <div class="field-row" title="Opacity of shaded 95% confidence band">
+          <label for="fin-ci-alpha">CI Band %</label>
+          <div class="range-row">
+            <input type="range" id="fin-ci-alpha" min="0" max="60" step="2" value="16" />
+            <span class="range-val" id="val-fin-ci-alpha">16%</span>
+          </div>
+        </div>
+        <div class="field-row" title="Marker size for scatter and group points">
+          <label for="fin-msize">Point Size</label>
+          <div class="range-row">
+            <input type="range" id="fin-msize" min="2" max="12" step="0.5" value="6" />
+            <span class="range-val" id="val-fin-msize">6.0</span>
+          </div>
+        </div>
+        <div class="field-row" title="Thickness of best-fit and line curves">
+          <label for="fin-lw">Line Width</label>
+          <div class="range-row">
+            <input type="range" id="fin-lw" min="0.8" max="4.5" step="0.2" value="2" />
+            <span class="range-val" id="val-fin-lw">2.0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CLEAN SINGLE TOGGLE FOR ADVANCED STYLING (OFF by default) -->
+      <div class="card adv-toggle-card">
+        <label class="adv-toggle-row" for="chk-fin-adv">
+          <div>
+            <div class="adv-toggle-title">Advanced Styling</div>
+            <div class="muted adv-toggle-sub">Marker shapes, dash styles, frame, background &amp; print size</div>
+          </div>
+          <input type="checkbox" class="mini-switch" id="chk-fin-adv" />
+        </label>
+      </div>
+
+      <!-- ADVANCED STYLING ACCORDIONS (Hidden until toggled ON) -->
+      <div class="adv-panel" id="fin-adv-panel" hidden>
+        <details class="accordion">
+          <summary>Point, Line &amp; Error Bar Details</summary>
+          <div class="accordion-body">
+            <div class="field-row">
+              <label for="fin-marker">Point Shape</label>
+              <select id="fin-marker"></select>
+            </div>
+            <div class="field-row">
+              <label for="fin-ls">Fit Style</label>
+              <select id="fin-ls"></select>
+            </div>
+            <div class="field-row">
+              <label for="fin-cap">Error Caps</label>
+              <div class="range-row">
+                <input type="range" id="fin-cap" min="0" max="10" step="0.5" value="3.5" />
+                <span class="range-val" id="val-fin-cap">3.5</span>
+              </div>
+            </div>
+            <div class="field-row">
+              <label for="fin-err-lw">Error Width</label>
+              <div class="range-row">
+                <input type="range" id="fin-err-lw" min="0.5" max="3" step="0.1" value="1.1" />
+                <span class="range-val" id="val-fin-err-lw">1.1</span>
+              </div>
+            </div>
+            <div class="field-row">
+              <label for="fin-col-out">Outlier Ring</label>
+              <div class="bg-pick-row">
+                <input type="color" class="color-swatch" id="fin-col-out" value="#EF4444" />
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details class="accordion">
+          <summary>Frame, Grid &amp; Background</summary>
+          <div class="accordion-body">
+            <label class="switch-row" title="Draw top and right border lines">
+              <span>Full Box Frame</span>
+              <input type="checkbox" class="mini-switch" id="fin-box-frame" />
+            </label>
+            <div class="field-row">
+              <label for="fin-grid-style">Grid Style</label>
+              <select id="fin-grid-style"></select>
+            </div>
+            <div class="field-row">
+              <label for="fin-grid-alpha">Grid %</label>
+              <div class="range-row">
+                <input type="range" id="fin-grid-alpha" min="10" max="100" step="5" value="65" />
+                <span class="range-val" id="val-fin-grid-alpha">65%</span>
+              </div>
+            </div>
+            <label class="switch-row">
+              <span>Log X Scale</span>
+              <input type="checkbox" class="mini-switch" id="fin-logx" />
+            </label>
+            <label class="switch-row">
+              <span>Log Y Scale</span>
+              <input type="checkbox" class="mini-switch" id="fin-logy" />
+            </label>
+            <div class="field-row">
+              <label for="fin-col-bg">Background</label>
+              <div class="bg-pick-row">
+                <input type="color" class="color-swatch" id="fin-col-bg" value="#FFFFFF" />
+                <button class="btn btn-sm" id="btn-fin-bg-auto">Theme Default</button>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details class="accordion">
+          <summary>Export Size &amp; Print Quality</summary>
+          <div class="accordion-body">
+            <div class="field-row">
+              <label>Size (px)</label>
+              <div class="err-cols-inline" style="margin:0;">
+                <label>W</label>
+                <input type="number" id="fin-exp-w" min="400" max="2400" step="40" value="840" />
+                <label>H</label>
+                <input type="number" id="fin-exp-h" min="300" max="1800" step="40" value="560" />
+              </div>
+            </div>
+            <div class="field-row">
+              <label for="fin-exp-dpi">Export DPI</label>
+              <select id="fin-exp-dpi">
+                <option value="150">150 DPI (Slides)</option>
+                <option value="300" selected>300 DPI (Papers / IB)</option>
+                <option value="600">600 DPI (Journal)</option>
+              </select>
+            </div>
+            <label class="switch-row">
+              <span>Transparent Export</span>
+              <input type="checkbox" class="mini-switch" id="fin-exp-trans" />
+            </label>
+          </div>
+        </details>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span id="status-text">Ready</span>
+    <span class="muted">StatLab Web • 100% Private Client-Side Processing</span>
+  </footer>
+
+  <!-- MODAL 1: 3-Step Interactive Statistical Test Wizard -->
+  <dialog class="modal" id="modal-wizard">
+    <div class="modal-head">
+      <div>
+        <div class="step-badge" id="wiz-step-badge">STEP 1 OF 3</div>
+        <h3 id="wiz-heading">What do you want to discover from your data?</h3>
+      </div>
+      <button class="btn btn-icon" data-close="modal-wizard">✕</button>
+    </div>
+    <div class="modal-body" id="wiz-body"></div>
+    <div class="modal-foot">
+      <button class="btn btn-subtle" data-close="modal-wizard">Cancel</button>
+      <div class="foot-right">
+        <button class="btn btn-subtle" id="wiz-back" hidden>‹ Back</button>
+        <button class="btn btn-primary" id="wiz-next" hidden>See Recommendations ›</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 2: Multi-Format Export Dialog -->
+  <dialog class="modal" id="modal-export">
+    <div class="modal-head">
+      <div>
+        <div class="step-badge">PUBLICATION EXPORT</div>
+        <h3>Export Figure</h3>
+      </div>
+      <button class="btn btn-icon" data-close="modal-export">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field-row">
+        <label for="exp-format" title="Exported image file format">Format</label>
+        <select id="exp-format" title="Exported image file format">
+          <option value="png">PNG (High-DPI Raster — Papers, Docs, IB IAs)</option>
+          <option value="svg">SVG (Infinite-Zoom Vector — Inkscape, Illustrator, Web)</option>
+          <option value="pdf">PDF (Print-Ready Single Page — LaTeX, Dissertations)</option>
+          <option value="webp">WebP (Compact High-Quality Raster)</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <label for="exp-dpi" title="Exported print pixel density">Resolution</label>
+        <select id="exp-dpi" title="Exported print pixel density">
+          <option value="150">150 DPI — Screen &amp; Slides</option>
+          <option value="300" selected>300 DPI — Papers, Dissertations &amp; IB IAs</option>
+          <option value="600">600 DPI — Journal Print Quality</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <label title="Exported figure pixel dimensions">Dimensions</label>
+        <div class="triple-input">
+          <input type="number" id="exp-w" min="400" max="2400" step="50" value="840" title="Exported figure pixel width" />
+          <input type="number" id="exp-h" min="300" max="1800" step="50" value="560" title="Exported figure pixel height" />
+          <span class="muted" style="align-self:center;padding:0 4px;">px</span>
+        </div>
+      </div>
+      <label class="check-row" title="Remove opaque figure background"><input type="checkbox" id="exp-transparent" title="Remove opaque figure background" /> Transparent background (PNG / SVG / WebP)</label>
+      <p class="muted" style="margin-top:8px;">Tip: Use <strong>Batch Export</strong> to download PNG + SVG + PDF together in one click.</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-subtle" data-close="modal-export">Cancel</button>
+      <div class="foot-right">
+        <button class="btn btn-subtle" id="btn-export-batch">Batch (PNG + SVG + PDF)</button>
+        <button class="btn btn-primary" id="btn-export-single">Download Figure</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 3: 2-Step Paste Data Wizard -->
+  <dialog class="modal modal-wide" id="modal-paste">
+    <div class="modal-head">
+      <div>
+        <div class="step-badge" id="paste-step-badge">STEP 1 OF 2</div>
+        <h3 id="paste-heading">Paste your table from Google Sheets, Excel, or CSV</h3>
+      </div>
+      <button class="btn btn-icon" data-close="modal-paste">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- Step 1: Raw Paste -->
+      <div id="paste-step1">
+        <p class="muted" style="margin-top:0;">Copy cells from Google Sheets, Excel, or LibreOffice and paste below. Next, you'll label which rows or columns are your Independent Variable (X) vs Trials.</p>
+        <textarea id="paste-textarea" rows="10" placeholder="Temperature (°C)	10	20	30	40&#10;Trial 1	0.42	0.88	1.52	1.96&#10;Trial 2	0.45	0.91	1.48	2.02&#10;Trial 3	0.40	0.85	1.55	1.91"></textarea>
+        <div class="muted" id="paste-step1-status" style="margin-top:6px;">Paste or type some numbers above to continue.</div>
+      </div>
+
+      <!-- Step 2: Interactive Row/Column Labeling & Transpose Preview -->
+      <div id="paste-step2" hidden>
+        <div class="pw-ori-bar">
+          <span class="pw-lbl">Data layout:</span>
+          <label class="pw-radio"><input type="radio" name="pw-ori" id="pw-ori-cols" value="columns" checked /> Items are in Columns</label>
+          <label class="pw-radio"><input type="radio" name="pw-ori" id="pw-ori-rows" value="rows" /> Items are in Rows (Transpose ⇄)</label>
+        </div>
+
+        <div class="pw-quick-bar">
+          <span class="muted">Quick fill:</span>
+          <button class="btn btn-sm" id="pw-quick-trials">IV + Trials</button>
+          <button class="btn btn-sm" id="pw-quick-xy">X vs Y</button>
+          <button class="btn btn-sm" id="pw-quick-groups">Compare Groups</button>
+          <label class="check-row" style="margin-left:auto;"><input type="checkbox" id="pw-has-headers" checked /> <span id="pw-hdr-lbl">Top row has column names</span></label>
+        </div>
+
+        <div class="ok-banner" id="pw-detect-banner" hidden></div>
+
+        <div class="table-wrap pw-preview-wrap">
+          <table class="data-table pw-preview-table" id="pw-preview-table"></table>
+        </div>
+
+        <div class="field-row" id="pw-trial-err-row" hidden style="margin-top:8px;grid-template-columns:auto minmax(0,1fr);">
+          <label for="pw-trial-err">When averaging trials, show error bars as:</label>
+          <select id="pw-trial-err">
+            <option value="sd">Standard Deviation (SD)</option>
+            <option value="half_range">IB Half-Range ((max − min) / 2)</option>
+            <option value="sem">Standard Error (SEM)</option>
+            <option value="ci95">95% Confidence Interval</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-subtle" data-close="modal-paste">Cancel</button>
+      <div class="foot-right">
+        <button class="btn btn-subtle" id="btn-paste-back" hidden>‹ Back</button>
+        <button class="btn btn-primary" id="btn-paste-next">Next: Label Rows &amp; Columns ›</button>
+        <button class="btn btn-primary" id="btn-paste-confirm" hidden>Import &amp; Graph</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 4: Edit Column Units & Uncertainties -->
+  <dialog class="modal" id="modal-col-meta">
+    <div class="modal-head">
+      <div>
+        <div class="step-badge">LAB METADATA</div>
+        <h3>Column Names, Units &amp; ± Uncertainties</h3>
+      </div>
+      <button class="btn btn-icon" data-close="modal-col-meta">✕</button>
+    </div>
+    <div class="modal-body" id="col-meta-body"></div>
+    <div class="modal-foot">
+      <button class="btn btn-subtle" data-close="modal-col-meta">Cancel</button>
+      <button class="btn btn-primary" id="btn-col-meta-save">Apply</button>
+    </div>
+  </dialog>
+
+  <!-- MODAL 5: IB Replicate Trial Aggregator -->
+  <dialog class="modal" id="modal-replicates">
+    <div class="modal-head">
+      <div>
+        <div class="step-badge">IB / LAB PROCESSOR</div>
+        <h3>Aggregate Replicate Trials</h3>
+      </div>
+      <button class="btn btn-icon" data-close="modal-replicates">✕</button>
+    </div>
+    <div class="modal-body" id="replicates-body"></div>
+    <div class="modal-foot">
+      <button class="btn btn-subtle" data-close="modal-replicates">Cancel</button>
+      <button class="btn btn-primary" id="btn-replicates-apply">Create Processed Sheet</button>
+    </div>
+  </dialog>
+
+  <!-- MODAL 6: Linearize Data Processor -->
+  <dialog class="modal" id="modal-linearize">
+    <div class="modal-head">
+      <div>
+        <div class="step-badge">DATA LINEARIZATION</div>
+        <h3>Linearize Data &amp; Propagate Uncertainties</h3>
+      </div>
+      <button class="btn btn-icon" data-close="modal-linearize">✕</button>
+    </div>
+    <div class="modal-body" id="linearize-body"></div>
+    <div class="modal-foot">
+      <button class="btn btn-subtle" data-close="modal-linearize">Cancel</button>
+      <button class="btn btn-primary" id="btn-linearize-apply">Apply to Sheet</button>
+    </div>
+  </dialog>
+
+  <!-- MODAL 7: Automatic Citation Generator -->
+  <dialog class="modal modal-wide" id="modal-cite">
+    <div class="modal-head">
+      <div>
+        <div class="step-badge">AUTO CITATION GENERATOR</div>
+        <h3>Cite StatLab</h3>
+      </div>
+      <button class="btn btn-icon" data-close="modal-cite">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="cite-top-row">
+        <span class="muted">Ready-to-paste citations for lab reports, IB IAs, and papers</span>
+        <label class="switch-chip" for="chk-cite-date">
+          <span>Include access date</span>
+          <input type="checkbox" class="mini-switch" id="chk-cite-date" checked />
+        </label>
+      </div>
+      <div id="cite-list" class="cite-list"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-subtle" id="btn-cite-copy-all">Copy All Formats</button>
+      <button class="btn btn-primary" data-close="modal-cite">Close</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

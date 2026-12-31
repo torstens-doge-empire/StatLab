@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from . import __app_name__, __author__, __repo_url__, __version__
+from . import __app_name__, __author__, __version__, __website_url__
 
 _MONTHS_FULL = (
     "January", "February", "March", "April", "May", "June",
@@ -65,7 +65,7 @@ def generate_citations(
     author: str = __author__,
     app_name: str = __app_name__,
     version: str = __version__,
-    repo_url: str = __repo_url__,
+    repo_url: str = __website_url__,
 ) -> list[CitationEntry]:
     """Generate ready-to-paste citations for StatLab in 5 academic styles."""
     d = access_date or date.today()
@@ -77,15 +77,15 @@ def generate_citations(
     a = _format_author(author)
 
     if include_access_date:
-        apa = f"{a['apa']} ({yr}). {app_name} (Version {version}) [Computer software]. GitHub. Retrieved {m_full} {d.day}, {yr}, from {repo_url}"
-        mla = f"{a['mla']} {app_name}. Version {version}, GitHub, {yr}, {repo_url}. Accessed {d.day} {m_abbr} {yr}."
-        chicago = f"{a['chicago']} {yr}. {app_name} (version {version}). GitHub. Accessed {m_full} {d.day}, {yr}. {repo_url}."
+        apa = f"{a['apa']} ({yr}). {app_name} (Version {version}) [Computer software]. Retrieved {m_full} {d.day}, {yr}, from {repo_url}"
+        mla = f"{a['mla']} {app_name}. Version {version}, {yr}, {repo_url}. Accessed {d.day} {m_abbr} {yr}."
+        chicago = f"{a['chicago']} {yr}. {app_name} (version {version}). Accessed {m_full} {d.day}, {yr}. {repo_url}."
         ieee = f'{a["ieee"]}, "{app_name}," version {version}, {yr}. [Online]. Available: {repo_url}. [Accessed: {m_ieee} {d.day}, {yr}].'
         bib_note = f",\n  note    = {{Accessed: {iso}}}"
     else:
-        apa = f"{a['apa']} ({yr}). {app_name} (Version {version}) [Computer software]. GitHub. {repo_url}"
-        mla = f"{a['mla']} {app_name}. Version {version}, GitHub, {yr}, {repo_url}."
-        chicago = f"{a['chicago']} {yr}. {app_name} (version {version}). GitHub. {repo_url}."
+        apa = f"{a['apa']} ({yr}). {app_name} (Version {version}) [Computer software]. {repo_url}"
+        mla = f"{a['mla']} {app_name}. Version {version}, {yr}, {repo_url}."
+        chicago = f"{a['chicago']} {yr}. {app_name} (version {version}). {repo_url}."
         ieee = f'{a["ieee"]}, "{app_name}," version {version}, {yr}. [Online]. Available: {repo_url}.'
         bib_note = ""
 

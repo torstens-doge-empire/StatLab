@@ -1,6 +1,8 @@
 # StatLab
 
-A visual-first native Linux desktop studio (GTK 3 + Matplotlib + SciPy) and CLI for generating **publication-grade graphs with uncertainties** and running **rigorous statistical analyses** — intuitive enough for high school lab reports and **IB Program IAs**, yet deep enough for **academic papers and dissertations**.
+**Live Web Studio:** https://torstens-doge-empire.github.io/StatLab/
+
+A visual-first native Linux desktop studio (GTK 3 + Matplotlib + SciPy), static web app, and CLI for generating **publication-grade graphs with uncertainties** and running **rigorous statistical analyses** — intuitive enough for high school lab reports and **IB Program IAs**, yet deep enough for **academic papers and dissertations**.
 
 ---
 
@@ -92,3 +94,12 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory web
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+---
+
+## Documentation
+
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — Complete system architecture, schemas, data-transfer pipelines, invariants, and symbol index (for contributors & AI handoff).
+- [`PHILOSOPHY.md`](PHILOSOPHY.md) — Product & UX design philosophy (progressive disclosure, student-first workflow, scientific rigor).
+- [`DEVELOPMENT.md`](DEVELOPMENT.md) — Development workflow, Desktop ↔ Web parity rules, verification gates, and release process.
+- [`CHANGELOG.md`](CHANGELOG.md) — Version history and notable changes.

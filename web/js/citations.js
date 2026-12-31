@@ -7,6 +7,7 @@ export const STATLAB_META = {
   version: "1.0.0",
   author: "Schmole, Torsten",
   repoUrl: "https://github.com/torstens-doge-empire/StatLab",
+  websiteUrl: "https://torstens-doge-empire.github.io/StatLab/",
 };
 
 const MONTHS_FULL = [
@@ -65,7 +66,7 @@ export function generateCitations({
   author = STATLAB_META.author,
   appName = STATLAB_META.appName,
   version = STATLAB_META.version,
-  repoUrl = STATLAB_META.repoUrl,
+  repoUrl = STATLAB_META.websiteUrl,
 } = {}) {
   const d = accessDate instanceof Date ? accessDate : new Date(accessDate);
   const yr = d.getFullYear();
@@ -77,16 +78,16 @@ export function generateCitations({
   const a = formatAuthor(author);
 
   const apa = includeAccessDate
-    ? `${a.apa} (${yr}). ${appName} (Version ${version}) [Computer software]. GitHub. Retrieved ${mFull} ${day}, ${yr}, from ${repoUrl}`
-    : `${a.apa} (${yr}). ${appName} (Version ${version}) [Computer software]. GitHub. ${repoUrl}`;
+    ? `${a.apa} (${yr}). ${appName} (Version ${version}) [Computer software]. Retrieved ${mFull} ${day}, ${yr}, from ${repoUrl}`
+    : `${a.apa} (${yr}). ${appName} (Version ${version}) [Computer software]. ${repoUrl}`;
 
   const mla = includeAccessDate
-    ? `${a.mla} ${appName}. Version ${version}, GitHub, ${yr}, ${repoUrl}. Accessed ${day} ${mAbbr} ${yr}.`
-    : `${a.mla} ${appName}. Version ${version}, GitHub, ${yr}, ${repoUrl}.`;
+    ? `${a.mla} ${appName}. Version ${version}, ${yr}, ${repoUrl}. Accessed ${day} ${mAbbr} ${yr}.`
+    : `${a.mla} ${appName}. Version ${version}, ${yr}, ${repoUrl}.`;
 
   const chicago = includeAccessDate
-    ? `${a.chicago} ${yr}. ${appName} (version ${version}). GitHub. Accessed ${mFull} ${day}, ${yr}. ${repoUrl}.`
-    : `${a.chicago} ${yr}. ${appName} (version ${version}). GitHub. ${repoUrl}.`;
+    ? `${a.chicago} ${yr}. ${appName} (version ${version}). Accessed ${mFull} ${day}, ${yr}. ${repoUrl}.`
+    : `${a.chicago} ${yr}. ${appName} (version ${version}). ${repoUrl}.`;
 
   const ieee = includeAccessDate
     ? `${a.ieee}, "${appName}," version ${version}, ${yr}. [Online]. Available: ${repoUrl}. [Accessed: ${mIeee} ${day}, ${yr}].`
